@@ -14,11 +14,12 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -26,19 +27,67 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Baixar o clima de todas as cidades
+        timeout-minutes: 5
         run: |
           mkdir -p site
           cp index.html site/
           # Mesma ordem da lista CIDADES do index.html
           LAT="-23.55,-22.91,-19.92,-15.79,-25.43,-30.03,-27.6,-22.91,-23.96,-16.68,-12.97,-8.05,-3.73,-3.12"
           LON="-46.63,-43.17,-43.94,-47.88,-49.27,-51.23,-48.55,-47.06,-46.33,-49.25,-38.5,-34.9,-38.52,-60.02"
+          UA="smart-home-dashboard github.com/thiagogambi-max/smart-home"
+          CURL="curl -4 -fsS --connect-timeout 10 --max-time 30"
+
+          # 1) Open-Meteo: todas as cidades em uma única chamada
           URL="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto"
-          if curl -fsS --retry 3 --retry-delay 5 "$URL" -o raw.json; then
-            jq '{at: (now | floor), list: .}' raw.json > site/weather.json
+          if $CURL "$URL" -o raw.json && jq -e 'type == "array" and length == 14' raw.json > /dev/null; then
+            jq '{at: (now | floor), source: "open-meteo", list: .}' raw.json > site/weather.json
           else
-            echo '{"at":0,"list":[]}' > site/weather.json
+            # 2) MET Norway: uma chamada por cidade, convertida para o mesmo formato
+            echo "Open-Meteo falhou; usando MET Norway"
+            cat > met.jq <<'JQ'
+          def wmo:
+            if test("thunder") then 95
+            elif test("snow") then 71
+            elif test("sleet") then 66
+            elif test("showers") then 80
+            elif test("heavyrain") then 65
+            elif test("lightrain") then 61
+            elif test("rain") then 63
+            elif test("fog") then 45
+            elif test("partlycloudy") then 2
+            elif test("cloudy") then 3
+            elif test("fair") then 1
+            elif test("clearsky") then 0
+            else 3 end;
+          .properties.timeseries as $ts
+          | $ts[0] as $n
+          | ($n.data.next_1_hours.summary.symbol_code // $n.data.next_6_hours.summary.symbol_code // "cloudy") as $sym
+          | [$ts[0:24][] | .data.instant.details.air_temperature] as $t
+          | { current: { temperature_2m: $n.data.instant.details.air_temperature,
+                         relative_humidity_2m: ($n.data.instant.details.relative_humidity | round),
+                         weather_code: ($sym | wmo),
+                         is_day: (if ($sym | test("night")) then 0 else 1 end) },
+              daily: { temperature_2m_max: [$t | max],
+                       temperature_2m_min: [$t | min],
+                       precipitation_probability_max: [null] } }
+          JQ
+            IFS=, read -ra LA <<< "$LAT"
+            IFS=, read -ra LO <<< "$LON"
+            : > list.jsonl
+            for i in "${!LA[@]}"; do
+              if $CURL -A "$UA" "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${LA[$i]}&lon=${LO[$i]}" -o met.json \
+                 && jq -c -f met.jq met.json >> list.jsonl; then :; else echo 'null' >> list.jsonl; fi
+            done
+            jq -s '{at: (now | floor), source: "met.no", list: .}' list.jsonl > site/weather.json
+            # 3) Se nada funcionou, mantém o último clima publicado
+            if jq -e '[.list[] | select(. != null)] | length == 0' site/weather.json > /dev/null; then
+              echo "MET Norway falhou; mantendo o clima anterior"
+              $CURL "https://thiagogambi-max.github.io/smart-home/weather.json" -o prev.json \
+                && jq -e '.list | length > 0' prev.json > /dev/null \
+                && cp prev.json site/weather.json || true
+            fi
           fi
-          head -c 300 site/weather.json
+          head -c 400 site/weather.json; echo
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
