@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minha Casa">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#121418">
+<title>Minha Casa</title>
+<!--
+  Smart Home Dashboard v1.0
+  Alvo: iPad 3 (A1416) · iOS 9.3.5 · Safari antigo
+  Regras: somente ES5, sem CSS Grid, sem variáveis CSS, sem fetch(), sem "gap" em flexbox.
+-->
+<style>
+*{margin:0;padding:0;-webkit-box-sizing:border-box;box-sizing:border-box;-webkit-tap-highlight-color:rgba(0,0,0,0)}
+html,body{background:#121418;color:#e8eaef;font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+body{padding:22px 24px 120px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.standalone{padding-top:40px}
+input,select{-webkit-user-select:text;user-select:text}
+button{font-family:inherit;border:0;outline:0;background:none;color:inherit;-webkit-appearance:none;cursor:pointer;text-align:inherit}
+.wrap{max-width:1000px;margin:0 auto}
+.page{display:none}
+.page.active{display:block}
+
+/* ---------- Cabeçalho ---------- */
+.hero{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:flex-end;align-items:flex-end;padding:4px 4px 22px}
+.clock{font-size:108px;font-weight:200;letter-spacing:-4px;line-height:.95}
+.colon{position:relative;top:-8px;-webkit-transition:opacity .4s;transition:opacity .4s}
+.colon.dim{opacity:.2}
+.weekday{font-size:17px;color:#8b93a3;letter-spacing:4px;margin-top:10px;padding-left:6px}
+.datebox{text-align:right;padding-bottom:4px}
+.date{font-size:30px;font-weight:300;letter-spacing:3px}
+.chip{display:inline-block;margin-top:12px;padding:7px 14px;border-radius:20px;background:#1d2027;border:1px solid #2a2e37;font-size:15px;color:#b9c0cc;letter-spacing:1px}
+
+/* ---------- Cards ---------- */
+.card{background:#1d2027;border:1px solid #2a2e37;border-radius:20px;padding:22px 24px;margin-bottom:16px}
+.sec{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center;margin:10px 4px 12px;color:#8b93a3;font-size:14px;letter-spacing:3px;text-transform:uppercase}
+.sec .link{font-size:14px;letter-spacing:1px;color:#4d8dff;padding:10px 4px 10px 16px;text-transform:none;font-weight:600}
+.sec .link.disabled{color:#4a505c}
+
+/* ---------- Clima ---------- */
+.weather{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;min-height:112px}
+.w-icon{font-size:60px;width:84px;text-align:center;margin-right:16px;line-height:1}
+.w-city{font-size:14px;letter-spacing:3px;color:#8b93a3;text-transform:uppercase}
+.w-main{font-size:22px;margin-top:4px}
+.w-temp{font-size:40px;font-weight:300;margin-right:6px}
+.w-sep{color:#4a505c;margin:0 8px}
+.w-extra{font-size:15px;color:#8b93a3;margin-top:6px}
+.w-extra .warn{color:#e5534b}
+
+/* ---------- Modos ---------- */
+.modes{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;margin-bottom:16px}
+.mode{width:32.4%;height:76px;border-radius:18px;background:#1d2027;border:1px solid #2a2e37;text-align:center;font-size:17px;font-weight:600;color:#b9c0cc;-webkit-transition:background .2s,border-color .2s;transition:background .2s,border-color .2s}
+.mode .mi{display:block;font-size:26px;margin-bottom:3px}
+.mode:active,.light:active,.btn:active,.tab:active,.seg button:active{opacity:.7}
+.mode.active{background:#17263f;border-color:#4d8dff;color:#fff}
+
+/* ---------- Luzes ---------- */
+.lights{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
+.light{display:block;width:48.9%;height:148px;margin-bottom:16px;padding:20px 22px;border-radius:20px;background:#1d2027;border:1px solid #2a2e37;position:relative;-webkit-transition:background .25s,border-color .25s;transition:background .25s,border-color .25s}
+.l-head{display:block;font-size:17px;letter-spacing:2px;font-weight:600;color:#b9c0cc;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-icon{font-size:26px;margin-right:8px;opacity:.35;vertical-align:middle;-webkit-transition:opacity .25s;transition:opacity .25s}
+.l-foot{position:absolute;left:22px;right:22px;bottom:18px;display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center}
+.l-state{font-size:40px;font-weight:700;color:#4d8dff;letter-spacing:1px}
+.light.on{background:#2a2614;border-color:#f5c242}
+.light.on .l-icon{opacity:1}
+.light.on .l-head{color:#fff}
+.light.on .l-state{color:#f5c242}
+
+/* Interruptor (usado nas luzes e nas configurações) */
+.sw{display:inline-block;width:64px;height:36px;border-radius:18px;background:#2c3340;position:relative;-webkit-transition:background .25s;transition:background .25s;vertical-align:middle}
+.sw i{position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:14px;background:#6b7385;-webkit-transition:-webkit-transform .25s,background .25s;transition:transform .25s,background .25s}
+.on .sw{background:#f5c242}
+.on .sw i{background:#fff;-webkit-transform:translateX(28px);transform:translateX(28px)}
+.toggle.on .sw{background:#2fbf71}
+
+/* ---------- Aspirador ---------- */
+.v-head{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center}
+.v-title{font-size:17px;letter-spacing:3px;font-weight:600;color:#b9c0cc}
+.v-title span{font-size:26px;margin-right:8px;vertical-align:middle}
+.v-batt{font-size:17px;color:#b9c0cc}
+.v-batt.low{color:#e5534b}
+.v-status{margin-top:16px;font-size:22px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.v-status .grow{-webkit-flex:1;flex:1}
+.v-pct{font-size:17px;color:#8b93a3}
+.dot{display:inline-block;width:12px;height:12px;border-radius:6px;background:#4d8dff;margin-right:12px}
+.dot.green{background:#2fbf71;-webkit-animation:pulse 1.4s infinite;animation:pulse 1.4s infinite}
+.dot.yellow{background:#f5c242}
+.dot.gray{background:#6b7385}
+.dot.red{background:#e5534b}
+@-webkit-keyframes pulse{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+@keyframes pulse{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+.bar{height:8px;border-radius:4px;background:#2c3340;margin:14px 0 20px;overflow:hidden}
+.bar i{display:block;height:8px;width:0;background:#2fbf71;border-radius:4px;-webkit-transition:width 1s linear;transition:width 1s linear}
+.bar i.charge{background:#4d8dff}
+.v-btns{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between}
+.btn{display:block;width:48.9%;height:66px;border-radius:16px;background:#272b34;font-size:18px;font-weight:700;letter-spacing:1px;text-align:center;color:#e8eaef}
+.btn.primary{background:#1f7a4a;color:#fff}
+.btn.primary.pause{background:#7a5f1f}
+.btn[disabled]{opacity:.3}
+
+/* ---------- Câmeras ---------- */
+.cams{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-justify-content:space-between;justify-content:space-between}
+.cam{width:48.9%;height:220px;margin-bottom:16px;border-radius:20px;background:#0c0d10;border:1px dashed #2f343e;text-align:center;padding-top:58px;color:#6b7385}
+.cam .ci{display:block;font-size:46px;opacity:.5}
+.cam .cn{display:block;font-size:18px;color:#b9c0cc;margin-top:10px;letter-spacing:2px;text-transform:uppercase}
+.cam .cs{display:block;font-size:15px;margin-top:6px}
+.note{font-size:17px;line-height:1.5;color:#b9c0cc}
+
+/* ---------- Configurações ---------- */
+.row{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center;min-height:64px;border-bottom:1px solid #2a2e37}
+.row:last-child{border-bottom:0}
+.row .lbl{font-size:19px}
+.row .sub{display:block;font-size:14px;color:#8b93a3;margin-top:3px}
+.toggle{padding:8px 0 8px 16px}
+select,.txt{font-family:inherit;font-size:18px;color:#e8eaef;background:#272b34;border:1px solid #343944;border-radius:12px;padding:10px 14px;-webkit-appearance:none;outline:0}
+select{min-width:240px}
+.txt{width:240px}
+.seg{display:-webkit-flex;display:flex;background:#272b34;border-radius:12px;padding:4px}
+.seg button{padding:10px 18px;border-radius:9px;font-size:16px;font-weight:600;color:#8b93a3}
+.seg button.active{background:#3a404c;color:#fff}
+.btn-row{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;margin-top:4px}
+.btn.danger{background:#3a1d1d;color:#ff8a80}
+.foot{text-align:center;color:#4a505c;font-size:13px;margin:22px 0 8px;letter-spacing:1px}
+
+/* ---------- Barra inferior ---------- */
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:86px;background:#171a20;border-top:1px solid #2a2e37;z-index:10}
+.tabs{max-width:1000px;margin:0 auto;display:-webkit-flex;display:flex;height:86px}
+.tab{-webkit-flex:1;flex:1;text-align:center;color:#6b7385;font-size:14px;font-weight:600;letter-spacing:1px}
+.tab .ti{display:block;font-size:28px;margin-bottom:3px;opacity:.55}
+.tab.active{color:#4d8dff}
+.tab.active .ti{opacity:1}
+
+/* ---------- Aviso rápido ---------- */
+.toast{position:fixed;left:50%;bottom:110px;width:520px;margin-left:-260px;text-align:center;background:#2c3340;color:#fff;font-size:17px;padding:16px 20px;border-radius:16px;opacity:0;-webkit-transform:translateY(12px);transform:translateY(12px);-webkit-transition:opacity .25s,-webkit-transform .25s;transition:opacity .25s,transform .25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1;-webkit-transform:translateY(0);transform:translateY(0)}
+
+/* ---------- Tema Noite (mais escuro, para o quarto) ---------- */
+body.noite,body.noite html{background:#000}
+.noite .card,.noite .light,.noite .mode,.noite .chip{background:#0b0c0f;border-color:#1a1c21}
+.noite .light.on{background:#1a170c;border-color:#8a6d22}
+.noite .light.on .l-state{color:#c9a03a}
+.noite .clock,.noite .date{color:#a9aeb8}
+.noite .tabbar{background:#08090b;border-color:#1a1c21}
+.noite .btn{background:#15171c}
+.noite .btn.primary{background:#14503a}
+
+/* ---------- Paisagem (1024×768) ---------- */
+@media (orientation:landscape) and (min-width:900px){
+  body{padding-left:28px;padding-right:28px}
+  .cols{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between}
+  .col-a{width:39%}
+  .col-b{width:58.5%}
+  .hero{display:block;padding-bottom:18px}
+  .clock{font-size:100px}
+  .datebox{text-align:left;padding:14px 0 0 6px}
+  .date{font-size:24px}
+  .light{height:136px}
+  .l-state{font-size:34px}
+  .cam{width:32.4%}
+}
+</style>
+</head>
+<body ontouchstart="">
+<div class="wrap">
+
+  <!-- ================= CASA ================= -->
+  <div class="page active" id="page-casa">
+    <div class="cols">
+      <div class="col-a">
+        <div class="hero">
+          <div>
+            <div class="clock"><span id="hh">--</span><span class="colon" id="colon">:</span><span id="mm">--</span></div>
+            <div class="weekday" id="weekday">&nbsp;</div>
+          </div>
+          <div class="datebox">
+            <div class="date" id="date">&nbsp;</div>
+            <div class="chip" id="mode-chip">🏠 Em casa</div>
+          </div>
+        </div>
+
+        <div class="card weather">
+          <div class="w-icon" id="w-icon">⛅</div>
+          <div>
+            <div class="w-city" id="w-city">São Paulo</div>
+            <div class="w-main"><span class="w-temp" id="w-temp">--°</span><span id="w-text">Carregando…</span></div>
+            <div class="w-extra" id="w-extra">&nbsp;</div>
+          </div>
+        </div>
+
+        <div class="sec"><span>Modos</span></div>
+        <div class="modes">
+          <button class="mode" data-action="mode" data-mode="casa"><span class="mi">🏠</span>Em casa</button>
+          <button class="mode" data-action="mode" data-mode="sair"><span class="mi">🚪</span>Sair</button>
+          <button class="mode" data-action="mode" data-mode="dormir"><span class="mi">🌙</span>Dormir</button>
+        </div>
+      </div>
+
+      <div class="col-b">
+        <div class="sec"><span id="lights-count">Luzes</span><button class="link" data-action="all-off" id="all-off">Apagar todas</button></div>
+        <div class="lights" id="lights"></div>
+
+        <div class="card vacuum">
+          <div class="v-head">
+            <div class="v-title"><span>🤖</span>ASPIRADOR</div>
+            <div class="v-batt" id="v-batt">🔋 100%</div>
+          </div>
+          <div class="v-status"><i class="dot" id="v-dot"></i><span class="grow" id="v-status">Em repouso</span><span class="v-pct" id="v-pct"></span></div>
+          <div class="bar"><i id="v-bar"></i></div>
+          <div class="v-btns">
+            <button class="btn primary" data-action="vac-main" id="v-main">INICIAR</button>
+            <button class="btn" data-action="vac-dock" id="v-dock">RETORNAR À BASE</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CÂMERAS ================= -->
+  <div class="page" id="page-cameras">
+    <div class="sec"><span>Câmeras</span></div>
+    <div class="cams">
+      <div class="cam"><span class="ci">📹</span><span class="cn">Entrada</span><span class="cs">Não configurada</span></div>
+      <div class="cam"><span class="ci">📹</span><span class="cn">Garagem</span><span class="cs">Não configurada</span></div>
+      <div class="cam"><span class="ci">📹</span><span class="cn">Quintal</span><span class="cs">Não configurada</span></div>
+    </div>
+    <div class="card note">
+      As câmeras entram na Fase 4, quando soubermos a marca e o modelo.
+      No iPad 3 o ideal é exibir uma imagem atualizada a cada poucos segundos (snapshot),
+      porque vídeo ao vivo contínuo é pesado demais para este aparelho.
+    </div>
+  </div>
+
+  <!-- ================= CONFIGURAÇÕES ================= -->
+  <div class="page" id="page-config">
+    <div class="sec"><span>Aparência e som</span></div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl">Tema<span class="sub">Noite deixa tudo mais escuro, bom para o quarto</span></div>
+        <div class="seg" id="theme-seg">
+          <button data-action="theme" data-theme="grafite">Grafite</button>
+          <button data-action="theme" data-theme="noite">Noite</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="lbl">Sons ao tocar</div>
+        <button class="toggle" data-action="sound" id="sound-toggle"><span class="sw"><i></i></span></button>
+      </div>
+    </div>
+
+    <div class="sec"><span>Clima</span></div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl">Cidade</div>
+        <select id="city-select"></select>
+      </div>
+    </div>
+
+    <div class="sec"><span>Nomes dos ambientes</span></div>
+    <div class="card" id="names"></div>
+
+    <div class="sec"><span>Sistema</span></div>
+    <div class="card">
+      <div class="row">
+        <div class="lbl">Manter a tela ligada<span class="sub">Ajustes › Geral › Bloqueio Automático › Nunca</span></div>
+      </div>
+      <div class="row">
+        <div class="lbl">Tela cheia<span class="sub">No Safari: Compartilhar › Adicionar à Tela de Início</span></div>
+      </div>
+      <div class="btn-row" style="padding-top:16px">
+        <button class="btn" data-action="reload">Recarregar</button>
+        <button class="btn danger" data-action="reset" id="reset-btn">Restaurar padrões</button>
+      </div>
+    </div>
+    <div class="foot">SMART HOME DASHBOARD · v1.0 · modo demonstração</div>
+  </div>
+</div>
+
+<nav class="tabbar">
+  <div class="tabs">
+    <button class="tab active" data-action="tab" data-tab="casa"><span class="ti">🏠</span>CASA</button>
+    <button class="tab" data-action="tab" data-tab="cameras"><span class="ti">📹</span>CÂMERAS</button>
+    <button class="tab" data-action="tab" data-tab="config"><span class="ti">⚙️</span>CONFIGURAÇÃO</button>
+  </div>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+/* Smart Home Dashboard v1.0 — JavaScript ES5 puro (compatível com Safari do iOS 9) */
+(function () {
+  'use strict';
+
+  var KEY = 'smarthome.v1';
+  var DIAS = ['DOMINGO', 'SEGUNDA-FEIRA', 'TERÇA-FEIRA', 'QUARTA-FEIRA', 'QUINTA-FEIRA', 'SEXTA-FEIRA', 'SÁBADO'];
+  var MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  var CIDADES = [
+    { n: 'São Paulo', lat: -23.55, lon: -46.63 },
+    { n: 'Rio de Janeiro', lat: -22.91, lon: -43.17 },
+    { n: 'Belo Horizonte', lat: -19.92, lon: -43.94 },
+    { n: 'Brasília', lat: -15.79, lon: -47.88 },
+    { n: 'Curitiba', lat: -25.43, lon: -49.27 },
+    { n: 'Porto Alegre', lat: -30.03, lon: -51.23 },
+    { n: 'Florianópolis', lat: -27.6, lon: -48.55 },
+    { n: 'Campinas', lat: -22.91, lon: -47.06 },
+    { n: 'Santos', lat: -23.96, lon: -46.33 },
+    { n: 'Goiânia', lat: -16.68, lon: -49.25 },
+    { n: 'Salvador', lat: -12.97, lon: -38.5 },
+    { n: 'Recife', lat: -8.05, lon: -34.9 },
+    { n: 'Fortaleza', lat: -3.73, lon: -38.52 },
+    { n: 'Manaus', lat: -3.12, lon: -60.02 }
+  ];
+  var MODOS = {
+    casa: { icon: '🏠', nome: 'Em casa' },
+    sair: { icon: '🚪', nome: 'Fora de casa' },
+    dormir: { icon: '🌙', nome: 'Dormindo' }
+  };
+  var VAC_TXT = {
+    idle: 'Em repouso na base',
+    cleaning: 'Limpando',
+    paused: 'Pausado',
+    returning: 'Retornando à base',
+    charging: 'Carregando'
+  };
+
+  function defaults() {
+    return {
+      lights: [
+        { name: 'Sala', on: false },
+        { name: 'Quarto', on: false },
+        { name: 'Cozinha', on: false },
+        { name: 'Exterior', on: true }
+      ],
+      mode: 'casa',
+      sound: true,
+      theme: 'grafite',
+      city: 0,
+      vacuum: { status: 'idle', battery: 100, progress: 0, ret: 0 },
+      weather: null
+    };
+  }
+
+  /* ---------- Persistência ---------- */
+  function load() {
+    var d = defaults(), s = null, k;
+    try { s = JSON.parse(window.localStorage.getItem(KEY)); } catch (e) { s = null; }
+    if (!s) return d;
+    for (k in d) {
+      if (d.hasOwnProperty(k) && s[k] !== undefined && s[k] !== null) d[k] = s[k];
+    }
+    if (!d.lights || d.lights.length !== 4) d.lights = defaults().lights;
+    if (!VAC_TXT[d.vacuum.status]) d.vacuum = defaults().vacuum;
+    if (!CIDADES[d.city]) d.city = 0;
+    return d;
+  }
+  function save() {
+    try { window.localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* modo privado */ }
+  }
+
+  var state = load();
+
+  /* ---------- Utilitários ---------- */
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function closestAction(el) {
+    while (el && el !== document.body) {
+      if (el.getAttribute && el.getAttribute('data-action')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function hasClass(el, c) { return el.classList.contains(c); }
+  function setClass(el, c, on) { if (on) el.classList.add(c); else el.classList.remove(c); }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  /* ---------- Sons (Web Audio, com desbloqueio no primeiro toque) ---------- */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (audioCtx) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      audioCtx = new AC();
+      var b = audioCtx.createBuffer(1, 1, 22050), src = audioCtx.createBufferSource();
+      src.buffer = b; src.connect(audioCtx.destination);
+      if (src.start) src.start(0); else src.noteOn(0);
+    } catch (e) { audioCtx = null; }
+  }
+  function beep(freq, dur, delay) {
+    if (!state.sound || !audioCtx) return;
+    try {
+      var t = audioCtx.currentTime + (delay || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.2, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      if (o.start) { o.start(t); o.stop(t + dur + 0.03); } else { o.noteOn(t); o.noteOff(t + dur + 0.03); }
+    } catch (e) { /* ignora */ }
+  }
+  function chord(a, b) { beep(a, 0.12); beep(b, 0.16, 0.09); }
+  document.addEventListener('touchend', ensureAudio, false);
+
+  /* ---------- Relógio e data ---------- */
+  var lastMinute = -1, colonOn = true;
+  function tickClock() {
+    var d = new Date();
+    colonOn = !colonOn;
+    setClass($('colon'), 'dim', !colonOn);
+    if (d.getMinutes() !== lastMinute) {
+      lastMinute = d.getMinutes();
+      $('hh').textContent = pad(d.getHours());
+      $('mm').textContent = pad(d.getMinutes());
+      $('weekday').textContent = DIAS[d.getDay()];
+      $('date').textContent = pad(d.getDate()) + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear();
+    }
+  }
+
+  /* ---------- Clima (Open-Meteo, sem chave de API) ---------- */
+  function wmo(code, day) {
+    if (code === 0) return [day ? '☀️' : '🌙', 'Céu limpo'];
+    if (code === 1) return [day ? '🌤' : '🌙', 'Poucas nuvens'];
+    if (code === 2) return ['⛅', 'Parcialmente nublado'];
+    if (code === 3) return ['☁️', 'Nublado'];
+    if (code === 45 || code === 48) return ['🌫', 'Neblina'];
+    if (code >= 51 && code <= 57) return ['🌦', 'Garoa'];
+    if (code === 61) return ['🌧', 'Chuva fraca'];
+    if (code === 63) return ['🌧', 'Chuva'];
+    if (code === 65 || code === 66 || code === 67) return ['🌧', 'Chuva forte'];
+    if (code >= 71 && code <= 77) return ['❄️', 'Neve'];
+    if (code >= 80 && code <= 82) return ['🌦', 'Pancadas de chuva'];
+    if (code === 85 || code === 86) return ['❄️', 'Neve'];
+    if (code >= 95) return ['⛈', 'Trovoadas'];
+    return ['🌡', '—'];
+  }
+
+  var weatherRetry = null;
+  function renderWeather(failed) {
+    var w = state.weather, c = CIDADES[state.city];
+    $('w-city').textContent = c.n;
+    if (w && w.city === state.city) {
+      var m = wmo(w.code, w.day);
+      $('w-icon').textContent = m[0];
+      $('w-temp').textContent = Math.round(w.t) + '°';
+      $('w-text').textContent = m[1];
+      var hora = new Date(w.at);
+      var extra = 'Máx ' + Math.round(w.max) + '° · Mín ' + Math.round(w.min) + '° · Umidade ' + w.hum + '%';
+      if (w.rain !== null && w.rain !== undefined) extra += ' · Chuva ' + w.rain + '%';
+      if (failed) extra += ' <span class="warn">· sem conexão (dados das ' + pad(hora.getHours()) + ':' + pad(hora.getMinutes()) + ')</span>';
+      $('w-extra').innerHTML = extra;
+    } else if (failed) {
+      $('w-icon').textContent = '📡';
+      $('w-temp').textContent = '--°';
+      $('w-text').textContent = 'Clima indisponível';
+      $('w-extra').innerHTML = '<span class="warn">Sem conexão com o serviço. Tentando de novo em 2 min.</span>';
+    } else {
+      $('w-temp').textContent = '--°';
+      $('w-text').textContent = 'Carregando…';
+      $('w-extra').innerHTML = '&nbsp;';
+    }
+  }
+
+  function fetchWeather() {
+    var c = CIDADES[state.city], cityAtRequest = state.city;
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat + '&longitude=' + c.lon +
+      '&current=temperature_2m,relative_humidity_2m,weather_code,is_day' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&forecast_days=1&timezone=auto';
+    var x = new XMLHttpRequest(), done = false;
+    function fail() {
+      if (done) return; done = true;
+      renderWeather(true);
+      clearTimeout(weatherRetry);
+      weatherRetry = setTimeout(fetchWeather, 120000);
+    }
+    x.open('GET', url, true);
+    x.timeout = 15000;
+    x.ontimeout = fail;
+    x.onerror = fail;
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4 || done) return;
+      if (x.status !== 200) { fail(); return; }
+      try {
+        var j = JSON.parse(x.responseText), cur = j.current, dl = j.daily;
+        done = true;
+        if (cityAtRequest !== state.city) return;
+        state.weather = {
+          city: cityAtRequest,
+          t: cur.temperature_2m,
+          hum: cur.relative_humidity_2m,
+          code: cur.weather_code,
+          day: cur.is_day === 1,
+          max: dl.temperature_2m_max[0],
+          min: dl.temperature_2m_min[0],
+          rain: dl.precipitation_probability_max ? dl.precipitation_probability_max[0] : null,
+          at: Date.now()
+        };
+        save();
+        renderWeather(false);
+      } catch (e) { fail(); }
+    };
+    try { x.send(); } catch (e) { fail(); }
+  }
+
+  /* ---------- Luzes ---------- */
+  function buildLights() {
+    var html = '', i, L;
+    for (i = 0; i < state.lights.length; i++) {
+      L = state.lights[i];
+      html += '<button class="light" data-action="light" data-i="' + i + '">' +
+        '<span class="l-head"><span class="l-icon">💡</span>' + esc(L.name) + '</span>' +
+        '<span class="l-foot"><span class="l-state">OFF</span><span class="sw"><i></i></span></span>' +
+        '</button>';
+    }
+    $('lights').innerHTML = html;
+    updateLights();
+  }
+  function updateLights() {
+    var els = $('lights').children, n = 0, i, on;
+    for (i = 0; i < els.length; i++) {
+      on = state.lights[i].on;
+      if (on) n++;
+      setClass(els[i], 'on', on);
+      els[i].querySelector('.l-state').textContent = on ? 'ON' : 'OFF';
+    }
+    $('lights-count').textContent = n === 0 ? 'Luzes · todas apagadas' : 'Luzes · ' + n + (n === 1 ? ' acesa' : ' acesas');
+    setClass($('all-off'), 'disabled', n === 0);
+  }
+  function toggleLight(i) {
+    var L = state.lights[i];
+    L.on = !L.on;
+    beep(L.on ? 880 : 520, 0.09);
+    save(); updateLights();
+  }
+  function allOff(silent) {
+    var i;
+    for (i = 0; i < state.lights.length; i++) state.lights[i].on = false;
+    if (!silent) { chord(660, 440); toast('Todas as luzes foram apagadas'); }
+    save(); updateLights();
+  }
+
+  /* ---------- Modos ---------- */
+  function renderMode() {
+    var btns = document.querySelectorAll('.mode'), i;
+    for (i = 0; i < btns.length; i++) setClass(btns[i], 'active', btns[i].getAttribute('data-mode') === state.mode);
+    var m = MODOS[state.mode];
+    $('mode-chip').textContent = m.icon + ' ' + m.nome;
+  }
+  function setMode(mode) {
+    var i, msg = '';
+    state.mode = mode;
+    if (mode === 'casa') {
+      msg = 'Modo Em casa ativado';
+    } else if (mode === 'sair') {
+      allOff(true);
+      msg = 'Modo Sair: luzes apagadas';
+      if ((state.vacuum.status === 'idle' || state.vacuum.status === 'charging') && state.vacuum.battery >= 30) {
+        vacStart(true);
+        msg += ' e aspirador iniciado';
+      }
+    } else if (mode === 'dormir') {
+      for (i = 0; i < state.lights.length; i++) state.lights[i].on = (i === 3);
+      if (state.vacuum.status === 'cleaning' || state.vacuum.status === 'paused') vacDock(true);
+      msg = 'Modo Dormir: só a luz ' + state.lights[3].name + ' acesa';
+    }
+    chord(523, 784);
+    toast(msg);
+    save(); updateLights(); renderMode();
+  }
+
+  /* ---------- Aspirador (simulado) ---------- */
+  var CLEAN_SECONDS = 180;   // duração da limpeza simulada
+  var vacSaveCount = 0;
+
+  function vacStart(silent) {
+    var v = state.vacuum;
+    if (v.battery < 15) { toast('Bateria baixa. Aguarde carregar.'); return; }
+    if (v.status !== 'paused') v.progress = 0;
+    v.status = 'cleaning';
+    if (!silent) { chord(587, 880); toast('Aspirador iniciou a limpeza'); }
+    save(); renderVacuum();
+  }
+  function vacPause() {
+    state.vacuum.status = 'paused';
+    beep(440, 0.12);
+    save(); renderVacuum();
+  }
+  function vacDock(silent) {
+    var v = state.vacuum;
+    v.status = 'returning';
+    v.ret = 8;
+    if (!silent) { chord(784, 523); toast('Aspirador retornando à base'); }
+    save(); renderVacuum();
+  }
+  function tickVacuum() {
+    var v = state.vacuum, changed = false;
+    if (v.status === 'cleaning') {
+      v.progress = Math.min(100, v.progress + 100 / CLEAN_SECONDS);
+      v.battery = Math.max(0, v.battery - 0.3);
+      if (v.progress >= 100) { v.status = 'returning'; v.ret = 8; changed = true; toast('Limpeza concluída'); }
+      else if (v.battery <= 15) { v.status = 'returning'; v.ret = 8; changed = true; toast('Bateria baixa: voltando à base'); }
+    } else if (v.status === 'returning') {
+      v.ret -= 1;
+      if (v.ret <= 0) { v.status = v.battery >= 99 ? 'idle' : 'charging'; changed = true; }
+    } else if (v.status === 'charging') {
+      v.battery = Math.min(100, v.battery + 0.8);
+      if (v.battery >= 100) { v.status = 'idle'; changed = true; }
+    } else {
+      return;
+    }
+    vacSaveCount++;
+    if (changed || vacSaveCount % 10 === 0) save();
+    renderVacuum();
+  }
+  function renderVacuum() {
+    var v = state.vacuum, b = Math.round(v.battery);
+    var dot = $('v-dot'), main = $('v-main'), dock = $('v-dock'), bar = $('v-bar');
+    $('v-status').textContent = VAC_TXT[v.status];
+    $('v-batt').textContent = '🔋 ' + b + '%';
+    setClass($('v-batt'), 'low', b < 20);
+
+    dot.className = 'dot' + (v.status === 'cleaning' ? ' green' :
+      v.status === 'returning' ? ' yellow' :
+      v.status === 'paused' ? ' gray' :
+      v.status === 'charging' ? (b < 20 ? ' red' : '') : '');
+
+    if (v.status === 'charging') {
+      bar.className = 'charge';
+      bar.style.width = b + '%';
+      $('v-pct').textContent = 'carregando ' + b + '%';
+    } else {
+      bar.className = '';
+      bar.style.width = (v.status === 'idle' ? 0 : Math.round(v.progress)) + '%';
+      $('v-pct').textContent = (v.status === 'cleaning' || v.status === 'paused') ? Math.round(v.progress) + '% da casa' : '';
+    }
+
+    if (v.status === 'cleaning') {
+      main.textContent = 'PAUSAR';
+      main.className = 'btn primary pause';
+    } else {
+      main.textContent = v.status === 'paused' ? 'CONTINUAR' : 'INICIAR';
+      main.className = 'btn primary';
+    }
+    main.disabled = (v.status === 'returning');
+    dock.disabled = !(v.status === 'cleaning' || v.status === 'paused');
+  }
+
+  /* ---------- Navegação ---------- */
+  function showTab(name) {
+    var pages = document.querySelectorAll('.page'), tabs = document.querySelectorAll('.tab'), i;
+    for (i = 0; i < pages.length; i++) setClass(pages[i], 'active', pages[i].id === 'page-' + name);
+    for (i = 0; i < tabs.length; i++) setClass(tabs[i], 'active', tabs[i].getAttribute('data-tab') === name);
+    window.scrollTo(0, 0);
+    beep(700, 0.05);
+  }
+
+  /* ---------- Configurações ---------- */
+  function applyTheme() {
+    setClass(document.body, 'noite', state.theme === 'noite');
+    var b = $('theme-seg').children, i;
+    for (i = 0; i < b.length; i++) setClass(b[i], 'active', b[i].getAttribute('data-theme') === state.theme);
+  }
+  function renderSound() { setClass($('sound-toggle'), 'on', state.sound); }
+
+  function buildConfig() {
+    var sel = $('city-select'), html = '', i;
+    for (i = 0; i < CIDADES.length; i++) html += '<option value="' + i + '">' + CIDADES[i].n + '</option>';
+    sel.innerHTML = html;
+    sel.value = String(state.city);
+    sel.addEventListener('change', function () {
+      state.city = parseInt(sel.value, 10) || 0;
+      state.weather = null;
+      save(); renderWeather(false); fetchWeather();
+      toast('Clima: ' + CIDADES[state.city].n);
+    }, false);
+
+    var names = $('names'), nh = '';
+    for (i = 0; i < state.lights.length; i++) {
+      nh += '<div class="row"><div class="lbl">Ambiente ' + (i + 1) + '</div>' +
+        '<input class="txt" type="text" maxlength="14" data-i="' + i + '" value="' + esc(state.lights[i].name) + '"></div>';
+    }
+    names.innerHTML = nh;
+    var inputs = names.querySelectorAll('input');
+    for (i = 0; i < inputs.length; i++) {
+      inputs[i].addEventListener('change', onRename, false);
+      inputs[i].addEventListener('blur', onRename, false);
+    }
+  }
+  function onRename(e) {
+    var inp = e.target, i = parseInt(inp.getAttribute('data-i'), 10);
+    var v = inp.value.replace(/^\s+|\s+$/g, '');
+    if (!v) { inp.value = state.lights[i].name; return; }
+    if (v === state.lights[i].name) return;
+    state.lights[i].name = v;
+    save(); buildLights();
+    toast('Nome salvo: ' + v);
+  }
+
+  var resetArmed = false, resetTimer = null;
+  function onReset() {
+    var btn = $('reset-btn');
+    if (!resetArmed) {
+      resetArmed = true;
+      btn.textContent = 'Toque de novo p/ confirmar';
+      resetTimer = setTimeout(function () { resetArmed = false; btn.textContent = 'Restaurar padrões'; }, 3000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    try { window.localStorage.removeItem(KEY); } catch (e) { /* ignora */ }
+    window.location.reload();
+  }
+
+  /* ---------- Toques (delegação de eventos) ---------- */
+  document.addEventListener('click', function (e) {
+    var el = closestAction(e.target);
+    if (!el || el.disabled) return;
+    var a = el.getAttribute('data-action');
+    if (a === 'light') toggleLight(parseInt(el.getAttribute('data-i'), 10));
+    else if (a === 'all-off') { if (!hasClass(el, 'disabled')) allOff(false); }
+    else if (a === 'mode') setMode(el.getAttribute('data-mode'));
+    else if (a === 'vac-main') {
+      if (state.vacuum.status === 'cleaning') vacPause(); else vacStart(false);
+    }
+    else if (a === 'vac-dock') vacDock(false);
+    else if (a === 'tab') showTab(el.getAttribute('data-tab'));
+    else if (a === 'theme') { state.theme = el.getAttribute('data-theme'); save(); applyTheme(); beep(700, 0.05); }
+    else if (a === 'sound') { state.sound = !state.sound; save(); renderSound(); beep(880, 0.08); }
+    else if (a === 'reload') window.location.reload();
+    else if (a === 'reset') onReset();
+  }, false);
+
+  /* Ao voltar para a página (iPad acordou), atualiza tudo */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    lastMinute = -1; tickClock();
+    if (!state.weather || Date.now() - state.weather.at > 10 * 60 * 1000) fetchWeather();
+  }, false);
+
+  /* ---------- Inicialização ---------- */
+  if (window.navigator.standalone) document.body.classList.add('standalone');
+  applyTheme();
+  renderSound();
+  buildLights();
+  renderMode();
+  renderVacuum();
+  buildConfig();
+  tickClock();
+  renderWeather(false);
+  fetchWeather();
+
+  setInterval(tickClock, 1000);
+  setInterval(tickVacuum, 1000);
+  setInterval(fetchWeather, 15 * 60 * 1000);
+}());
+</script>
+</body>
+</html>
