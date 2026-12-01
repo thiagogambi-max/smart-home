@@ -31,15 +31,17 @@ jobs:
         run: |
           mkdir -p site
           cp index.html site/
-          # Mesma ordem da lista CIDADES do index.html
-          LAT="-23.55,-22.91,-19.92,-15.79,-25.43,-30.03,-27.6,-22.91,-23.96,-16.68,-12.97,-8.05,-3.73,-3.12"
-          LON="-46.63,-43.17,-43.94,-47.88,-49.27,-51.23,-48.55,-47.06,-46.33,-49.25,-38.5,-34.9,-38.52,-60.02"
+          # Coordenadas lidas da lista CIDADES do index.html, na mesma ordem
+          LAT=$(grep -oP "lat: \K-?[0-9.]+" index.html | paste -sd, -)
+          LON=$(grep -oP "lon: \K-?[0-9.]+" index.html | paste -sd, -)
+          N=$(echo "$LAT" | tr ',' '\n' | wc -l)
+          echo "Cidades: $N"
           UA="smart-home-dashboard github.com/thiagogambi-max/smart-home"
           CURL="curl -4 -fsS --connect-timeout 10 --max-time 30"
 
           # 1) Open-Meteo: todas as cidades em uma única chamada
           URL="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto"
-          if $CURL "$URL" -o raw.json && jq -e 'type == "array" and length == 14' raw.json > /dev/null; then
+          if $CURL "$URL" -o raw.json && jq -e --argjson n "$N" 'type == "array" and length == $n' raw.json > /dev/null; then
             jq '{at: (now | floor), source: "open-meteo", list: .}' raw.json > site/weather.json
           else
             # 2) MET Norway: uma chamada por cidade, convertida para o mesmo formato
