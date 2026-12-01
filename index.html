@@ -185,7 +185,7 @@ body.noite,body.noite html{background:#000}
         <div class="card weather">
           <div class="w-icon" id="w-icon">⛅</div>
           <div>
-            <div class="w-city" id="w-city">São Paulo</div>
+            <div class="w-city" id="w-city">Sorocaba</div>
             <div class="w-main"><span class="w-temp" id="w-temp">--°</span><span id="w-text">Carregando…</span></div>
             <div class="w-extra" id="w-extra">&nbsp;</div>
           </div>
@@ -296,7 +296,10 @@ body.noite,body.noite html{background:#000}
   var KEY = 'smarthome.v1';
   var DIAS = ['DOMINGO', 'SEGUNDA-FEIRA', 'TERÇA-FEIRA', 'QUARTA-FEIRA', 'QUINTA-FEIRA', 'SEXTA-FEIRA', 'SÁBADO'];
   var MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  /* Lista de cidades. A busca automática do clima (GitHub Actions) lê as
+     coordenadas daqui, na mesma ordem: basta editar esta lista. */
   var CIDADES = [
+    { n: 'Sorocaba', lat: -23.50, lon: -47.46 },
     { n: 'São Paulo', lat: -23.55, lon: -46.63 },
     { n: 'Rio de Janeiro', lat: -22.91, lon: -43.17 },
     { n: 'Belo Horizonte', lat: -19.92, lon: -43.94 },
