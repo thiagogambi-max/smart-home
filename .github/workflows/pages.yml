@@ -1,0 +1,48 @@
+name: Publicar dashboard e clima
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar o clima de todas as cidades
+        run: |
+          mkdir -p site
+          cp index.html site/
+          # Mesma ordem da lista CIDADES do index.html
+          LAT="-23.55,-22.91,-19.92,-15.79,-25.43,-30.03,-27.6,-22.91,-23.96,-16.68,-12.97,-8.05,-3.73,-3.12"
+          LON="-46.63,-43.17,-43.94,-47.88,-49.27,-51.23,-48.55,-47.06,-46.33,-49.25,-38.5,-34.9,-38.52,-60.02"
+          URL="https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto"
+          if curl -fsS --retry 3 --retry-delay 5 "$URL" -o raw.json; then
+            jq '{at: (now | floor), list: .}' raw.json > site/weather.json
+          else
+            echo '{"at":0,"list":[]}' > site/weather.json
+          fi
+          head -c 300 site/weather.json
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
